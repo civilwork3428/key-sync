@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>雙關機關門</title>
+<style>
+*{box-sizing:border-box}
+:root{font-family:system-ui,"Microsoft JhengHei","PingFang TC",sans-serif;color-scheme:dark;background:#10151d;color:#f6f5ef}
+body{margin:0;min-height:100dvh;display:grid;place-items:center;background:radial-gradient(ellipse at 50% -10%,#2b4246,#11191d 58%);padding:12px max(12px,env(safe-area-inset-right)) 16px max(12px,env(safe-area-inset-left))}
+main{width:min(100%,490px);display:grid;gap:10px;padding:14px;background:#192428;border:1px solid #435352;border-radius:19px;box-shadow:0 16px 45px #0005}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px}h1{font-size:clamp(22px,6.1vw,32px);letter-spacing:.06em;margin:0;font-weight:820;color:#f2f6ef}.sound{white-space:nowrap;background:#212c37;border:1px solid #465564;color:#f4f1e9;border-radius:9px;padding:9px 12px;font:inherit;font-size:14px;cursor:pointer}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);background:#101c20;border:1px solid #32474a;border-radius:10px;padding:9px 0;text-align:center}.stat+.stat{border-left:1px solid #384756}.stat small{display:block;font-size:13px;color:#c0cad5}#correct{color:#bceccf}#wrong{color:#f3b8ae}.stat b{font-size:26px;line-height:1.15;display:block;margin-top:4px;font-variant-numeric:tabular-nums}
+.clock{display:flex;align-items:center;gap:10px;font-variant-numeric:tabular-nums}.clock strong{min-width:72px;text-align:right;font-size:20px}.track{flex:1;border-radius:20px;height:7px;background:#35414e;overflow:hidden}#bar{height:100%;width:100%;background:#8cdeb0;transition:width .08s linear}.urgent strong{color:#fca39a}.urgent #bar{background:#ef7770}
+/* 左右兩扇彩色機關門在中央合攏；開門時向兩側滑開。 */
+.stage{--h:clamp(194px,48vw,238px);height:var(--h);position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(90deg,#ffffff04 1px,transparent 1px),linear-gradient(#ffffff04 1px,transparent 1px),radial-gradient(ellipse at 50% 33%,#293b3f,#0e181b 78%);background-size:18px 18px,18px 18px,100% 100%;border:1px solid #617574;border-radius:10px;box-shadow:inset 0 0 25px #0008}
+.gate{position:absolute;left:4%;right:4%;top:5%;height:49%;border:4px solid #65717b;border-radius:7px;overflow:hidden;box-shadow:0 3px 9px #0008,inset 0 0 22px #000d;background:#080f14}
+.gate-light{position:absolute;inset:0;background:radial-gradient(ellipse,#fffbe1,#bce2c9 44%,#3b7865 90%);opacity:0;transition:opacity .18s}
+.door{position:absolute;top:0;bottom:0;width:50%;background:linear-gradient(115deg,#ffffff22,transparent 40%,#0004),var(--color);border:1px solid #0006;box-shadow:inset 0 0 0 4px #0002;transition:transform .23s ease;--color:#e5484d}
+.door.left{left:0;border-right:1px solid #111820}.door.right{right:0;border-left:1px solid #111820}
+.door::before{content:"";position:absolute;inset:10% 8% 25%;border:1px solid #0005;box-shadow:inset 0 1px 3px #0002;border-radius:2px}
+.lock{position:absolute;left:50%;top:81%;width:25px;height:25px;transform:translate(-50%,-50%);border-radius:50%;background:linear-gradient(150deg,#f1dca8,#817351);border:2px solid #392e22;box-shadow:0 2px 6px #0009;z-index:2}
+.lock::after{content:"";position:absolute;inset:4px 5px;background:#14161a;clip-path:polygon(32% 0,68% 0,86% 20%,80% 42%,61% 57%,78% 100%,22% 100%,39% 57%,20% 42%,14% 20%)}
+.stage.open .door.left{transform:translateX(-101%)}.stage.open .door.right{transform:translateX(101%)}.stage.open .gate-light{opacity:1}.stage.open .gate{box-shadow:0 0 18px #d7ffe477}
+.stage.fail .gate{animation:ashake .22s ease-in-out}.stage.fail .lock{outline:2px solid #ff7d79}
+@keyframes ashake{0%,100%{translate:0}25%,75%{translate:-4px}50%{translate:4px}}
+.lane{position:absolute;top:55%;bottom:7%;width:1px;background:repeating-linear-gradient(to bottom,#74828e40 0 4px,transparent 4px 10px)}.lane.left{left:27%}.lane.right{left:73%}
+.ringmove{position:absolute;left:27%;top:82%;width:0;height:0;z-index:3;transition:left .16s cubic-bezier(.2,.85,.35,1),top .14s ease}
+.ringmove.right{left:73%}.stage.insert .ringmove,.stage.open .ringmove{top:72%}
+.rotor{position:absolute;left:0;top:0;transform:rotate(0deg);transition:transform .15s ease-in-out}
+.ring{position:absolute;left:-11px;top:-11px;width:22px;height:22px;border:3px solid #b3bec5;border-radius:50%;box-shadow:inset 0 0 0 1px #47535d,0 2px 4px #0008;z-index:1}
+.key{position:absolute;left:-11px;bottom:3px;width:22px;height:calc(var(--h)*.265);transform-origin:50% calc(100% + 3px);filter:drop-shadow(0 2px 2px #0009)}
+.key.opposite{transform:rotate(90deg)}
+.keyhead{position:absolute;left:0;bottom:0;width:22px;height:22px;border:2px solid #ffffff65;border-radius:50%;background:var(--kc);box-shadow:inset 0 -3px 4px #0003;display:grid;place-items:center;z-index:2}
+.keyhead::after{content:"";width:7px;height:7px;border-radius:50%;background:#151e26;border:1px solid #0005;box-shadow:inset 0 1px 2px #000c}
+.shaft{position:absolute;left:7px;top:0;width:17px;height:calc(100% - 17px);background:linear-gradient(90deg,#ffffff38,transparent 50%,#0003),var(--kc);clip-path:polygon(0 0,55% 0,55% 10%,100% 10%,100% 30%,55% 30%,55% 43%,85% 43%,85% 60%,55% 60%,55% 100%,0 100%)}
+.hand-label{position:absolute;bottom:2%;font-size:12px;letter-spacing:.1em;color:#a3afbb;pointer-events:none;text-align:center;width:20%}.hand-label.left{left:17%}.hand-label.right{right:17%}
+.stage.idle .ringmove,.stage.idle .gate{opacity:.65}
+.message{margin:0;min-height:25px;text-align:center;font-weight:700;font-size:17px;color:#dbe1e8}.message.good{color:#8ff1bc}.message.bad{color:#ff9e96}
+/* 實體方向鍵倒 T 布局 */
+.controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-areas:". up ." "left down right";gap:9px;max-width:382px;width:100%;margin:0 auto 4px;padding:2px 0 5px}
+.controls #unlock{grid-area:up}.controls #left{grid-area:left}.controls #swap{grid-area:down}.controls #right{grid-area:right}
+.controls button,.action{font:inherit;font-weight:700;cursor:pointer;touch-action:manipulation;display:flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent}
+.controls button{min-width:0;min-height:66px;flex-direction:column;gap:3px;padding:5px 2px 8px;border:1px solid #b8c2c7;border-radius:10px;background:linear-gradient(155deg,#f5f6f3 0%,#dce2e3 100%);color:#172725;box-shadow:inset 0 2px 0 #fff,inset 0 -2px 0 #aab6bc,0 5px 0 #697a83,0 7px 8px #0007;transition:transform .07s ease,box-shadow .07s ease,filter .07s ease}
+.controls .arrow{font-family:system-ui,sans-serif;font-size:32px;font-weight:750;line-height:1}
+.controls .key-label{font-size:clamp(10px,3.2vw,13px);font-weight:750;line-height:1.25;white-space:nowrap}
+.controls #unlock{background:linear-gradient(155deg,#e6f9ea,#b9dfce);border-color:#b4d6c6;box-shadow:inset 0 2px 0 #f4fff7,inset 0 -2px 0 #91bdaa,0 5px 0 #5d8b7a,0 7px 8px #0007}
+.controls button:disabled{filter:brightness(.75);cursor:default}
+.controls button:active:not(:disabled),.controls button.pressed{transform:translateY(4px);box-shadow:inset 0 1px 0 #ffffff85,0 1px 0 #6e8583,0 2px 4px #0005;filter:brightness(1.09)}
+.controls button:focus-visible,.action:focus-visible,.sound:focus-visible{outline:3px solid #d3e6ff;outline-offset:3px}
+.action{border:1px solid #435465;border-radius:9px;padding:8px 12px;gap:8px;color:#f7f8fa}
+.action{width:100%;min-height:43px;background:#18232d;border-color:#435465}.action.primary{background:#eaece9;color:#172029;border-color:#eaece9}
+.hint{font-size:13px;text-align:center;margin:0;color:#b0bfce;line-height:1.5}
+.results{background:#1b2530;border:1px solid #384756;border-radius:12px;padding:14px;display:grid;gap:10px}.results[hidden]{display:none}.results h2{font-size:19px;margin:0}.results table{border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}.results th,.results td{padding:8px 0;border-bottom:1px solid #354453}.results th{text-align:left;font-weight:500;color:#c0cdd8}.results td{text-align:right;font-weight:700}.results p{font-size:12px;color:#b0bfce;margin:0;line-height:1.5}
+@media(max-height:740px) and (min-width:550px){main{max-width:440px;gap:7px}.stage{--h:210px}.controls button{min-height:59px}}
+@media(max-width:380px){main{gap:8px;padding:10px}.stage{--h:194px}.controls button{min-height:60px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.04s!important;animation-duration:.04s!important}}
+/* 金工機關・寶石殿堂 */
+:root{--gold:#d9b775;--pale:#fff0bc;--brass:#916a36;--night:#0b1020;--muted:#aeb3c6;background:#090d1a;color:#f7ead2}
+body{background:radial-gradient(ellipse at 50% -10%,#323958 0%,#15192d 32%,#090d1a 72%);padding:12px}
+main{position:relative;isolation:isolate;gap:9px;border:1px solid #987846;border-radius:18px;padding:17px;background:linear-gradient(160deg,#232841 0%,#141a2e 38%,#101526 100%);box-shadow:inset 0 0 0 3px #101528,inset 0 0 0 4px #80643b66,0 20px 65px #02040cbf,0 0 40px #ccaa5e14}
+main::before,main::after{content:"";position:absolute;pointer-events:none;z-index:1;width:30px;height:30px;border:1px solid #e1c485;box-shadow:0 0 8px #efcc6d33}
+main::before{top:7px;left:7px;border-right:0;border-bottom:0;border-radius:8px 0 0 0}
+main::after{bottom:7px;right:7px;border-left:0;border-top:0;border-radius:0 0 8px 0}
+header{position:relative;padding:3px 4px 13px;border-bottom:1px solid #77633d}
+header::after{content:"";height:3px;position:absolute;bottom:-2px;left:0;right:0;background:linear-gradient(90deg,transparent,#e7c887 23%,#fff1bb 50%,#e7c887 77%,transparent);clip-path:polygon(0 40%,46% 40%,50% 0,54% 40%,100% 40%,100% 60%,54% 60%,50% 100%,46% 60%,0 60%);pointer-events:none}
+h1{font-family:"Noto Serif TC","Songti TC","PMingLiU","Microsoft JhengHei",serif;font-size:clamp(23px,6.2vw,35px);font-weight:900;letter-spacing:.035em;color:#ffedbc;text-shadow:0 1px 0 #865d27,0 0 21px #d4af6060}
+.sound{font-size:12px;font-weight:700;min-height:36px;border:1px solid #84663f;color:#e9d5a5;background:linear-gradient(145deg,#30324b,#1b2037);border-radius:7px}
+.stats{background:linear-gradient(180deg,#262d43,#151a2d);border:1px solid #7a633f;border-radius:8px;box-shadow:inset 0 0 0 2px #0f1525,0 3px 10px #0004;padding:9px 0}
+.stat+.stat{border-left:1px solid #b99a5c44}
+.stat small{font-size:12px;color:#cbbf9f;font-weight:600;letter-spacing:.035em}
+.stat b{font-size:27px;color:#ffefd0;line-height:1.05;text-shadow:0 0 10px #f2d39328}
+#correct{color:#9ef3c7}#wrong{color:#ffb4ae}
+.clock{gap:12px;padding:2px 3px}.clock strong{color:#f8e4ae;font-weight:800;font-size:19px;min-width:72px;text-shadow:0 0 12px #d8bc6a44}
+.track{height:10px;border:1px solid #9e824d;border-radius:6px;padding:1px;background:#0d1323;box-shadow:inset 0 1px 4px #000a}
+#bar{border-radius:4px;background:linear-gradient(90deg,#987443,#e4b969 50%,#fff2b9);box-shadow:0 0 8px #f2c56a90}
+.clock.urgent strong{color:#ffb9b2}.clock.urgent #bar{background:linear-gradient(90deg,#812239,#ff7569)}
+/* 門殿：金色層疊門框，四色均以自身的寶石色為主。 */
+.stage{--h:clamp(215px,50vw,252px);background:
+ radial-gradient(ellipse at 50% 24%,#46516c66,transparent 62%),
+ repeating-linear-gradient(90deg,transparent 0 34px,#c8aa6c0a 35px 36px),
+ linear-gradient(180deg,#252a40,#131a30 45%,#101528);
+ border:1px solid #b78f4e;border-radius:9px;box-shadow:inset 0 0 0 3px #101525,inset 0 0 0 4px #9c7b474d,inset 0 0 35px #040710a6,0 7px 19px #06091488}
+.stage::before{content:"";position:absolute;left:50%;bottom:-12%;width:41%;aspect-ratio:1;transform:translateX(-50%) rotate(45deg);border:1px solid #cfa85a33;outline:1px solid #cfa85a18;outline-offset:8px;background:repeating-conic-gradient(from 45deg,transparent 0 44deg,#c9a3661c 44deg 46deg,transparent 46deg 90deg);border-radius:50%;pointer-events:none}
+.stage::after{content:"";position:absolute;z-index:5;inset:0;border:1px solid transparent;border-radius:8px;pointer-events:none}
+.stage .gate{top:5%;height:49%;left:4%;right:4%;border:4px solid #c6a36a;border-radius:6px;box-shadow:0 0 0 1px #593e1e,0 0 0 3px #655037,inset 0 0 8px #000,0 5px 11px #04040dc9;background:#080d18}
+.gate::after{content:"";position:absolute;z-index:3;inset:0;pointer-events:none;border:1px solid #ffe7a89c;border-radius:1px;box-shadow:inset 0 1px 3px #08071060}
+.door{background:
+ linear-gradient(116deg,#ffffff35 0%,transparent 26%,#ffffff16 27%,transparent 52%,#06071335 53%,#08091569 100%),
+ var(--color);
+ border:1px solid #d9bc7d85;box-shadow:inset 0 0 0 3px #0c152a55,inset 0 0 0 4px #ffe2a47a,inset 0 0 23px #03091c70}
+.door.left{border-right:2px solid #efd08b}.door.right{border-left:2px solid #efd08b}
+.door::before{inset:9% 8% 25%;border:1px solid #ffe1a98c;border-radius:2px;background:repeating-linear-gradient(135deg,#fff1cb11 0 1px,transparent 1px 10px),linear-gradient(140deg,#030b2b24,#fff8e01c);box-shadow:inset 0 0 0 3px #030d1c26;clip-path:polygon(7% 0,93% 0,100% 12%,100% 88%,93% 100%,7% 100%,0 88%,0 12%)}
+.door::after{content:"";position:absolute;top:36%;left:50%;width:clamp(32px,8vw,44px);aspect-ratio:1;transform:translate(-50%,-50%) rotate(45deg);border:2px solid #ffe1a2;outline:1px solid #4b341e88;outline-offset:2px;background:conic-gradient(from 45deg,#fff8da65,#0c123044,#fff9e044,#040c265c,#fff8da65),var(--color);box-shadow:0 0 13px #ffffff36,inset 0 0 0 3px #0003;pointer-events:none}
+.lock{top:81%;width:25px;height:25px;background:conic-gradient(from -45deg,#fff0b4,#b47f3c,#e5c983,#92642f,#fff0b4);border:2px solid #79551f;box-shadow:0 0 0 1px #f1d28d,0 0 9px #ffe2a144,0 3px 5px #060613a3}
+.lock::after{background:#0b0e1a;box-shadow:0 0 1px #000}
+.lane{background:repeating-linear-gradient(to bottom,#d9b77570 0 3px,transparent 3px 10px)}
+.ring{border-color:#e6c78c;box-shadow:inset 0 0 0 1px #685029,0 0 0 1px #77592c,0 1px 6px #000c}
+.key{filter:drop-shadow(0 0 4px var(--kc)) drop-shadow(0 3px 2px #070812b0)}
+.keyhead{border-radius:6px;transform:rotate(45deg);border:1.5px solid #ffe7b0;background:conic-gradient(from 45deg,#ffffff5e,#0810274d,#fff6d050,#02091d44,#ffffff5e),var(--kc);box-shadow:inset 0 0 0 2px #10112b3d}
+.keyhead::after{border-radius:50%;background:#101728;border:1px solid #f7d48f}
+.shaft{background:linear-gradient(90deg,#fff1c5 0 8%,#ffffff4f 9% 25%,transparent 28% 50%,#11183244 75%,#e8c28680 100%),var(--kc)}
+.hand-label{font-size:11px;font-weight:700;color:#c7b78d;letter-spacing:.16em}
+.stage.idle .ringmove,.stage.idle .gate{opacity:.88}
+/* 雙門成功：光柱與金色星芒；卡門：短促紅色機關警示 */
+.gate-light{background:
+ radial-gradient(ellipse at 50% 60%,#fffdf3 0%,#fff3b3 17%,#f1c85b 31%,#9875f2 53%,#1a1d3c 85%);overflow:hidden}
+.gate-light::before{content:"";position:absolute;inset:-100% -20%;background:repeating-conic-gradient(from 0deg at 50% 50%,transparent 0deg 15deg,#fff6c955 16deg 20deg,transparent 21deg 35deg);opacity:.65;transform:scale(.9)}
+.gate-light::after{content:"✦";position:absolute;left:50%;top:50%;font-size:clamp(45px,10vw,70px);line-height:1;color:#fffef2;text-shadow:0 0 14px #fff4a8,0 0 30px #ffe284,33px -13px 2px #fff3bb,-44px 15px 2px #fff3bb;transform:translate(-50%,-50%) scale(.3);opacity:0}
+.stage.open .gate{box-shadow:0 0 0 2px #fff2b5,0 0 24px #ffd372b0}
+.stage.open .gate-light::before{animation:gateRays .30s ease-out both}
+.stage.open .gate-light::after{animation:gateStar .30s ease-out both}
+.stage.open::after{animation:goldPulse .30s ease-out both}
+.stage.fail::after{animation:redPulse .22s ease-out both}
+.stage.fail .lock{outline:2px solid #ff877c;box-shadow:0 0 13px #ff4248}
+@keyframes gateStar{0%{opacity:0;transform:translate(-50%,-50%) scale(.3)}45%{opacity:1}100%{opacity:.8;transform:translate(-50%,-50%) scale(1.1)}}
+@keyframes gateRays{0%{transform:rotate(0deg) scale(.5);opacity:0}100%{transform:rotate(18deg) scale(1);opacity:.75}}
+@keyframes goldPulse{0%{box-shadow:inset 0 0 3px #ffe5a500}40%{box-shadow:inset 0 0 30px #ffe5a577;border-color:#ffefb8}100%{box-shadow:inset 0 0 10px #ffe5a522;border-color:#c9a65c88}}
+@keyframes redPulse{0%{box-shadow:inset 0 0 0 #ff535300}35%{box-shadow:inset 0 0 26px #ff535366;border-color:#ff655e}100%{box-shadow:inset 0 0 5px #ff535300;border-color:transparent}}
+.message{font-size:16px;color:#e7d7af;min-height:25px;text-shadow:0 0 10px #d9b77520}.message.good{color:#fff1b8;text-shadow:0 0 12px #f4ce6a88}.message.bad{color:#ffaaa5}
+/* 倒 T 字鍵帽不改操作位置：黑曜石面板、黃銅包邊。 */
+.controls{gap:10px;max-width:382px;margin-bottom:4px}
+.controls button{border:1px solid #a88752;border-radius:7px;background:linear-gradient(155deg,#424765 0%,#272e48 41%,#181f35 100%);color:#f8e9c5;box-shadow:inset 0 0 0 2px #20273d,inset 0 0 0 3px #bd9d654a,inset 0 2px 0 #f8d99d66,0 5px 0 #654d2f,0 7px 8px #04060caa;text-shadow:0 0 10px #dcb97d33}
+.controls .arrow{color:#ffe9b1;font-size:32px;font-weight:720}
+.controls .key-label{font-weight:680;color:#e6d8b7}
+.controls #unlock{background:linear-gradient(155deg,#fde8ad,#c5944f 58%,#926331);color:#201a23;border-color:#ffe3a0;box-shadow:inset 0 0 0 2px #c09658,inset 0 0 0 3px #ffecafaa,inset 0 2px 0 #fff7d7,0 5px 0 #76512e,0 7px 9px #03050caa;text-shadow:none}
+.controls #unlock .arrow,.controls #unlock .key-label{color:#251e22;text-shadow:none}
+.controls button:disabled{filter:brightness(.77)}
+.controls button:active:not(:disabled),.controls button.pressed{transform:translateY(4px);box-shadow:inset 0 0 0 2px #f2d28c55,0 1px 0 #6b4e2c,0 2px 4px #0008;filter:brightness(1.23)}
+.action{border:1px solid #9b7e49;border-radius:6px;background:#222940;color:#f4dfaf}
+.action.primary{background:linear-gradient(105deg,#725637,#ad864a 34%,#d4ac67 56%,#aa8044 84%,#755432);border-color:#e0bd83;color:#fff7e0;font-weight:800}
+.action.primary{box-shadow:inset 0 0 0 2px #6e512b45;text-shadow:0 1px 2px #3f2a24}
+.hint{color:#c2bba8;font-size:12px}
+.results{background:linear-gradient(160deg,#282f47,#151a2d);border:1px solid #8d7249;border-radius:9px;box-shadow:inset 0 0 0 3px #121828}
+.results h2{color:#ffe5b0}.results th{color:#c6bfa9}.results td{color:#ffefd2}.results th,.results td{border-color:#8d724933}
+@media(max-width:380px){main{padding:11px;gap:8px}header{gap:6px}.stage{--h:210px}.controls{gap:8px}}
+@media(max-height:740px) and (min-width:550px){main{padding:12px;gap:7px}.stage{--h:220px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.04s!important;animation-duration:.04s!important}}
+
+</style>
+</head>
+<body>
+<main>
+<header><h1>雙關機關門</h1><button id="sound" class="sound" aria-pressed="true">音效：開</button></header>
+<section class="stats" aria-label="戰績">
+<div class="stat"><small>成功開門</small><b id="correct">0</b></div><div class="stat"><small>開鎖失敗</small><b id="wrong">0</b></div><div class="stat"><small>正確率</small><b id="rate">—</b></div>
+</section>
+<div class="clock" id="clock"><div class="track"><div id="bar"></div></div><strong id="time">60.0秒</strong></div>
+<div class="stage idle" id="stage" aria-label="雙門與兩串鑰匙">
+<div class="gate"><div class="gate-light"></div>
+<div class="door left" id="doorL"><div class="lock"></div></div>
+<div class="door right" id="doorR"><div class="lock"></div></div>
+</div>
+<div class="lane left"></div><div class="lane right"></div><span class="hand-label left">左手</span><span class="hand-label right">右手</span>
+<div class="ringmove" id="ring0"><div class="rotor"><div class="key"><div class="shaft"></div><div class="keyhead"></div></div><div class="key opposite"><div class="shaft"></div><div class="keyhead"></div></div><div class="ring"></div></div></div>
+<div class="ringmove right" id="ring1"><div class="rotor"><div class="key"><div class="shaft"></div><div class="keyhead"></div></div><div class="key opposite"><div class="shaft"></div><div class="keyhead"></div></div><div class="ring"></div></div></div>
+</div>
+<p class="message" id="message" role="status">準備開門</p>
+<div class="controls" aria-label="方向鍵操作">
+<button id="unlock" data-action="unlock" aria-label="上鍵：同步開門" disabled><span class="arrow">↑</span><span class="key-label">開門</span></button>
+<button id="left" data-action="left" aria-label="左鍵：左手換鑰匙" disabled><span class="arrow">←</span><span class="key-label">左手換鑰匙</span></button>
+<button id="swap" data-action="swap" aria-label="下鍵：雙手互換" disabled><span class="arrow">↓</span><span class="key-label">雙手互換</span></button>
+<button id="right" data-action="right" aria-label="右鍵：右手換鑰匙" disabled><span class="arrow">→</span><span class="key-label">右手換鑰匙</span></button>
+</div>
+<button class="action primary" id="start">開始60秒挑戰</button>
+<p class="hint">兩根朝上的鑰匙都與門同色，才能同步開門。<br>鍵盤方向鍵或畫面四鍵皆可操作。</p>
+<section class="results" id="results" hidden>
+<h2>60秒挑戰・戰績</h2>
+<table><tbody>
+<tr><th>成功開門</th><td id="rCorrect"></td></tr>
+<tr><th>開鎖失敗</th><td id="rWrong"></td></tr>
+<tr><th>正確率</th><td id="rRate"></td></tr>
+<tr><th>平均通關時間</th><td id="rAvg"></td></tr>
+<tr><th>左手換鑰匙</th><td id="rLeft"></td></tr>
+<tr><th>右手換鑰匙</th><td id="rRight"></td></tr>
+<tr><th>雙手互換</th><td id="rSwap"></td></tr>
+<tr><th>調度總次數</th><td id="rMoves"></td></tr>
+</tbody></table>
+<p>平均時間只計成功開門題目，包含錯誤後的修正時間，不含成功後換題動畫。調度次數包含未完成題目。</p>
+<button id="save" class="action primary">儲存戰績圖（JPG）</button>
+</section>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const COLORS=['#e44949','#408be9','#36b66d','#f5cf43'],NAMES=['紅','藍','綠','黃'];
+const DURATION=60000, stage=$('stage'), buttons=[...document.querySelectorAll('[data-action]')];
+let groups=[[0,1],[2,3]], turns=[0,0], order=[0,1], doors=[0,2], targets=[], active=false, busy=false, deadline=0, questionStart=0, correct=0, wrong=0, moves={left:0,right:0,swap:0}, times=[], tickHandle=0, timers=[], epoch=0, audio=null, sound=true;
+function shuffle(a){return a.map(v=>({v,r:Math.random()})).sort((x,y)=>x.r-y.r).map(x=>x.v)}
+function allTargets(g){return g[0].flatMap(a=>g[1].flatMap(b=>[[a,b],[b,a]]))}
+function resetConfig(){const c=shuffle([0,1,2,3]);groups=[c.slice(0,2),c.slice(2)];turns=[Math.floor(Math.random()*2),Math.floor(Math.random()*2)];order=Math.random()<.5?[0,1]:[1,0];targets=allTargets(groups)}
+function facing(){return order.map(n=>groups[n][turns[n]%2])}
+function draw(){for(let n=0;n<2;n++){const ring=$('ring'+n);ring.classList.toggle('right',order[1]===n);ring.querySelector('.rotor').style.transform='rotate('+(turns[n]%2)*-90+'deg)';[...ring.querySelectorAll('.key')].forEach((el,k)=>el.style.setProperty('--kc',COLORS[groups[n][k]]));ring.setAttribute('aria-label',(order[0]===n?'左手':'右手')+'鑰匙：'+NAMES[groups[n][turns[n]%2]]+'朝上，'+NAMES[groups[n][1-turns[n]%2]]+'橫向待用')}
+['doorL','doorR'].forEach((id,i)=>{$(id).style.setProperty('--color',COLORS[doors[i]]);$(id).setAttribute('aria-label',(i?'右門':'左門')+NAMES[doors[i]])})}
+function next(first=false){const pool=first?targets:targets.filter(p=>p[0]!==doors[0]||p[1]!==doors[1]);doors=pool[Math.floor(Math.random()*pool.length)].slice();stage.classList.remove('insert','open','fail');draw();questionStart=performance.now();busy=false;setButtons();say('調度鑰匙，同步開門')}
+function setButtons(){buttons.forEach(b=>b.disabled=!active||busy)}
+function say(t,k=''){$('message').textContent=t;$('message').className='message '+k}
+function stats(){$('correct').textContent=correct;$('wrong').textContent=wrong;$('rate').textContent=correct+wrong?Math.round(correct/(correct+wrong)*100)+'%':'—'}
+function clock(ms){ms=Math.max(0,Math.min(DURATION,ms));$('time').textContent=(ms/1000).toFixed(1)+'秒';$('bar').style.width=ms/DURATION*100+'%';$('clock').classList.toggle('urgent',ms<=10000)}
+function initAudio(){if(!sound)return;try{audio??=new(window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume()}catch{}}
+function sfx(ok){if(!audio||!sound)return;try{const t=audio.currentTime;const tones=ok?[784,1047]:[140,88];tones.forEach((hz,i)=>{const o=audio.createOscillator(),g=audio.createGain();o.type=ok?'sine':'triangle';o.frequency.setValueAtTime(hz,t+i*.07);g.gain.setValueAtTime(.001,t+i*.07);g.gain.exponentialRampToValueAtTime(.12,t+i*.07+.015);g.gain.exponentialRampToValueAtTime(.001,t+i*.07+.15);o.connect(g).connect(audio.destination);o.start(t+i*.07);o.stop(t+i*.07+.16)})}catch{}}
+function later(fn,ms){const e=epoch;timers.push(setTimeout(()=>{if(epoch===e&&active)fn()},ms))}
+function cancel(){epoch++;timers.forEach(clearTimeout);timers=[];clearInterval(tickHandle)}
+function tick(){const remain=deadline-performance.now();clock(remain);if(remain<=0)finish()}
+function start(){if(active&&!confirm('重新開始本局？目前戰績將清除。'))return;cancel();initAudio();active=true;busy=false;correct=wrong=0;moves={left:0,right:0,swap:0};times=[];resetConfig();stage.classList.remove('idle','insert','open','fail');$('results').hidden=true;$('start').textContent='重新開始';stats();deadline=performance.now()+DURATION;clock(DURATION);next(true);tickHandle=setInterval(tick,50)}
+function act(a){if(!active||busy)return;const now=performance.now();if(now>=deadline){finish();return}
+if(a==='left'||a==='right'){const n=order[a==='left'?0:1];turns[n]++;moves[a]++;draw();return}
+if(a==='swap'){order.reverse();moves.swap++;draw();return}
+if(a==='unlock'){busy=true;setButtons();stage.classList.add('insert');const ok=facing().every((v,i)=>v===doors[i]);if(ok){correct++;times.push(now-questionStart);say('雙門啟動！','good')}else{wrong++;say('鑰匙不符，重新調度','bad')}stats();sfx(ok);
+later(()=>{stage.classList.add(ok?'open':'fail')},135);
+later(()=>{if(ok)next();else{stage.classList.remove('insert','fail');busy=false;setButtons()}},ok?460:330)}
+}
+function report(){const avg=times.length?(times.reduce((a,b)=>a+b,0)/times.length/1000).toFixed(2)+' 秒':'—';const vals={rCorrect:correct+' 次',rWrong:wrong+' 次',rRate:$('rate').textContent,rAvg:avg,rLeft:moves.left+' 次',rRight:moves.right+' 次',rSwap:moves.swap+' 次',rMoves:(moves.left+moves.right+moves.swap)+' 次'};Object.entries(vals).forEach(([k,v])=>$(k).textContent=v);$('results').hidden=false;return vals}
+function finish(){if(!active)return;active=false;busy=false;cancel();stage.classList.remove('insert','open','fail');stage.classList.add('idle');clock(0);setButtons();say('60秒挑戰結束！');$('start').textContent='再挑戰60秒';report()}
+function saveResult(){if(active||$('results').hidden)return;const canvas=document.createElement('canvas');canvas.width=900;canvas.height=900;const ctx=canvas.getContext('2d');const grad=ctx.createLinearGradient(0,0,900,900);grad.addColorStop(0,'#303654');grad.addColorStop(1,'#101526');ctx.fillStyle=grad;ctx.fillRect(0,0,900,900);const txt=(s,x,y,n=27,c='#ffedbc',weight=600,align='left')=>{ctx.font=weight+' '+n+'px "Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif';ctx.fillStyle=c;ctx.textAlign=align;ctx.fillText(s,x,y)};txt('雙關機關門',50,80,54,undefined,800);txt('60秒挑戰・戰績',52,122,25,'#e8d7aa');const vals=[['成功開門',$('rCorrect').textContent],['開鎖失敗',$('rWrong').textContent],['正確率',$('rRate').textContent],['平均通關時間',$('rAvg').textContent],['左手換鑰匙',$('rLeft').textContent],['右手換鑰匙',$('rRight').textContent],['雙手互換',$('rSwap').textContent],['調度總次數',$('rMoves').textContent]];vals.forEach(([k,v],i)=>{const y=196+i*73;ctx.fillStyle=i%2?'#272e48':'#1b2036';ctx.fillRect(46,y-37,808,60);txt(k,64,y,28,'#e5d2a9');txt(v,832,y,32,i===0?'#8ff1bc':i===1?'#ff9e96':'#f6f5ef',800,'right')});txt('平均時間僅計成功題目，包含修正時間。',52,817,23,'#c2bba8');txt('調度次數包含未完成的題目。',52,852,23,'#c2bba8');const a=document.createElement('a');a.download='雙關機關門_60秒戰績.jpg';a.href=canvas.toDataURL('image/jpeg',.88);document.body.append(a);a.click();a.remove()}
+buttons.forEach(b=>b.addEventListener('click',()=>act(b.dataset.action)));
+$('start').addEventListener('click',start);$('save').addEventListener('click',saveResult);
+$('sound').onclick=()=>{sound=!sound;$('sound').textContent='音效：'+(sound?'開':'關');$('sound').setAttribute('aria-pressed',String(sound));if(sound)initAudio()};
+const keys={ArrowLeft:'left',ArrowRight:'right',ArrowDown:'swap',ArrowUp:'unlock'};
+document.addEventListener('keydown',e=>{if(!keys[e.key]||e.ctrlKey||e.altKey||e.metaKey)return;if(active){e.preventDefault();if(e.repeat)return;const a=keys[e.key];act(a);const b=$(a);b.classList.add('pressed');setTimeout(()=>b.classList.remove('pressed'),100)}});
+resetConfig();doors=targets[0].slice();draw();stats();clock(DURATION);
+</script>
+</body>
+</html>
